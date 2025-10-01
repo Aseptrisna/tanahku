@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simulasi Aplikasi - SIG Pertanahan</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f0f2f5;
+            -webkit-tap-highlight-color: transparent;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+        .phone-mockup {
+            width: 380px;
+            height: 820px;
+            position: relative;
+            border-radius: 44px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.3), 0 0 15px rgba(0,0,0,0.15);
+            background: #111;
+            padding: 14px;
+        }
+        .phone-screen {
+            width: 100%;
+            height: 100%;
+            background-color: #0d1117;
+            border-radius: 30px;
+            overflow: hidden;
+            position: relative;
+        }
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            color: #c9d1d9;
+            background-color: #0d1117;
+        }
+        .notch {
+            position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+            width: 150px; height: 28px; background: #111; border-radius: 0 0 12px 12px; z-index: 50;
+        }
+        .status-bar {
+            position: absolute; top: 0; left: 0; right: 0; height: 44px; padding: 0 24px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 14px; font-weight: 600; color: #fff; z-index: 40;
+        }
+        .status-bar span:last-child { display: flex; align-items: center; gap: 5px; }
+        .main-content {
+            flex-grow: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+            padding-bottom: 90px;
+        }
+        .page { display: none; animation: fadeIn 0.4s ease; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .bottom-nav {
+            position: absolute; bottom: 0; left: 0; right: 0; z-index: 30;
+            background-color: #161b22; border-top: 1px solid #30363d;
+            padding: 8px 0 20px 0;
+        }
+        .nav-link.active svg, .nav-link.active span { color: #58a6ff; }
+        .nav-link.active .nav-indicator { opacity: 1; transform: scale(1); }
+        .nav-indicator { transition: all 0.2s ease; opacity: 0; transform: scale(0.8); }
+
+        /* Custom Components */
+        .card { background-color: #161b22; border: 1px solid #30363d; border-radius: 12px; }
+        .form-input {
+            width: 100%; border: 1px solid #30363d; border-radius: 8px;
+            padding: 12px 16px; transition: all 0.2s ease;
+            background-color: #0d1117; color: #c9d1d9;
+        }
+        .form-input::placeholder { color: #484f58; }
+        .form-input:focus { outline: none; border-color: #58a6ff; box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.2); }
+        .btn {
+            position: relative; overflow: hidden; border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.1); transition: all 0.2s ease;
+            padding: 12px 16px; font-weight: 600;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background-color: #238636; color: white; border: 1px solid #2ea043; }
+        .btn-primary:hover { background-color: #2ea043; }
+        .btn-secondary { background-color: #21262d; color: #c9d1d9; border: 1px solid #30363d;}
+        .btn-secondary:hover { border-color: #8b949e; }
+        .ripple { position: absolute; border-radius: 50%; background-color: rgba(255, 255, 255, 0.3); transform: scale(0); animation: ripple-effect 0.6s linear; }
+        @keyframes ripple-effect { to { transform: scale(4); opacity: 0; } }
+
+        .screen-overlay { display: flex; flex-direction: column; align-items: center; justify-content: center; position: absolute; inset: 0; z-index: 1000; transition: opacity 0.3s ease; }
+        .screen-overlay.hidden { opacity: 0; pointer-events: none; }
+        .overlay-bg { position: absolute; inset: 0; background-color: rgba(13, 17, 23, 0.8); backdrop-filter: blur(4px); }
+        .custom-alert-box { z-index: 10; background-color: #161b22; padding: 24px; border-radius: 12px; width: 90%; max-width: 320px; text-align: center; border: 1px solid #30363d; }
+        .spinner { border: 4px solid rgba(255, 255, 255, 0.2); border-radius: 50%; border-top-color: #fff; width: 40px; height: 40px; animation: spin 1s ease-in-out infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        /* Leaflet Dark Theme */
+        .leaflet-tile-pane { filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%); }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip { background-color: #161b22; color: #c9d1d9; border: 1px solid #30363d; box-shadow: 0 4px 12px rgba(0,0,0,0.3); }
+        .leaflet-popup-close-button { color: #c9d1d9 !important; }
+        .leaflet-container a { color: #58a6ff; }
+        
+        /* PERBAIKAN: Style untuk map container */
+        #map {
+            height: 100%;
+            width: 100%;
+            min-height: 256px; /* sama dengan h-64 */
+            z-index: 1;
+        }
+        
+        /* Scrollbar */
+        .main-content::-webkit-scrollbar { width: 4px; }
+        .main-content::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+        .main-content::-webkit-scrollbar-track { background: transparent; }
+    </style>
+</head>
+<body>
+    <div class="phone-mockup">
+        <div class="phone-screen">
+            <div class="notch"></div>
+            <div class="status-bar">
+                <span id="clock">09:41</span>
+                <span>
+                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 2a.75.75 0 01.75.75v.25a.75.75 0 01-1.5 0V2.75A.75.75 0 0110 2zM5.505 4.14a.75.75 0 10-1.01 1.01l.25.25a.75.75 0 001.01-1.01l-.25-.25zM15.505 5.15a.75.75 0 10-1.01-1.01l-.25.25a.75.75 0 001.01 1.01l.25-.25zM2 9.75a.75.75 0 01.75.75v.25a.75.75 0 01-1.5 0V10.5A.75.75 0 012 9.75zM17 9.75a.75.75 0 01.75.75v.25a.75.75 0 01-1.5 0V10.5A.75.75 0 0117 9.75zM6.86 14.495a.75.75 0 00-1.01 1.01l.25.25a.75.75 0 001.01-1.01l-.25-.25zM14.505 14.495a.75.75 0 10-1.01 1.01l.25.25a.75.75 0 001.01-1.01l-.25-.25zM10 17a.75.75 0 01.75.75v.25a.75.75 0 01-1.5 0V17.75A.75.75 0 0110 17zM10 4a6 6 0 100 12 6 6 0 000-12zM3 10a7 7 0 1114 0 7 7 0 01-14 0z" clip-rule="evenodd"></path></svg>
+                    <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20"><path d="M9.404 2.126a.75.75 0 011.192 0l4.33 6.062a.75.75 0 01-.596 1.186H5.67a.75.75 0 01-.596-1.186l4.33-6.062z"></path><path d="M14.73 13.5a.75.75 0 01-1.192 0L9.208 7.438a.75.75 0 01.596-1.186h8.332a.75.75 0 01.596 1.186l-4.33 6.062z"></path></svg>
+                </span>
+            </div>
+
+            <div id="splash-screen" class="screen-overlay">
+                <h1 class="text-white text-3xl font-bold mt-4">SIG Pertanahan</h1>
+                <p class="text-gray-400 mt-1">Versi 1.0</p>
+            </div>
+
+            <div id="auth-container" class="page flex-col p-6 justify-center">
+                <div id="login-form-container" class="w-full">
+                    <div class="text-center mb-8">
+                        <h2 class="text-3xl font-bold text-white">Selamat Datang</h2>
+                        <p class="mt-2 text-sm text-gray-400">Masuk untuk melanjutkan</p>
+                    </div>
+                    <form class="space-y-4" onsubmit="return false;">
+                        <div><input id="user-email" type="email" required value="pengguna@sig.com" class="form-input" placeholder="Email"></div>
+                        <div><input id="user-password" type="password" required value="password123" class="form-input" placeholder="Password"></div>
+                        <div class="text-right text-sm pt-1"><a href="#" id="forgot-password-link" class="font-medium text-blue-400 hover:text-blue-300">Lupa password?</a></div>
+                        <div class="pt-2"><button type="button" id="login-button" class="btn btn-primary w-full text-base">Masuk</button></div>
+                    </form>
+                </div>
+                 <div id="forgot-password-container" class="w-full hidden">
+                    <div class="text-center mb-8">
+                        <h2 class="text-3xl font-bold text-white">Reset Password</h2>
+                        <p class="mt-2 text-sm text-gray-400">Masukkan email Anda untuk menerima link reset.</p>
+                    </div>
+                    <form class="space-y-4" onsubmit="return false;">
+                        <div><input type="email" required class="form-input" placeholder="Email Terdaftar"></div>
+                        <div class="pt-2"><button type="button" id="reset-password-button" class="btn btn-primary w-full text-base">Kirim Link</button></div>
+                        <div class="text-center text-sm pt-2"><a href="#" id="back-to-login-link" class="font-medium text-blue-400 hover:text-blue-300">Kembali ke Login</a></div>
+                    </form>
+                </div>
+            </div>
+
+            <div id="app" class="app-container hidden">
+                <main class="main-content">
+                    <div id="dashboard-page" class="page active">
+                        <div class="p-4 space-y-5">
+                            <div class="flex justify-between items-center">
+                                <div>
+                                    <p class="text-sm text-gray-400">Selamat Datang,</p>
+                                    <h1 class="text-xl font-bold text-white">Budi Santoso</h1>
+                                </div>
+                                <img class="h-12 w-12 rounded-full object-cover border-2 border-gray-600" src="https://i.pravatar.cc/150?u=budi.santoso" alt="Foto Profil">
+                            </div>
+                            <div class="relative">
+                                <svg class="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg>
+                                <select id="wilayah-filter" class="form-input !rounded-full pl-10">
+                                    <option value="semua">Filter Semua Kecamatan</option>
+                                </select>
+                            </div>
+                            <!-- PERBAIKAN: Pastikan map container memiliki height yang cukup -->
+                            <div class="card h-64 overflow-hidden relative">
+                                <div id="map" class="absolute inset-0"></div>
+                            </div>
+                            <div>
+                                <h2 class="text-lg font-semibold text-white mb-3">Lokasi Terdekat</h2>
+                                <div id="nearby-list" class="space-y-3">
+                                    <p class="text-gray-400 text-sm">Mencari lokasi Anda untuk menampilkan lahan terdekat...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="survey-page" class="page">
+                        <div class="p-4 pt-6 space-y-4">
+                            <h1 class="text-xl font-bold text-white text-center">Formulir Survey Lahan</h1>
+                            <div class="card p-5">
+                                <form id="survey-form" class="space-y-4" onsubmit="return false;">
+                                    <div><label class="text-sm font-medium text-gray-300">Nama Surveyor</label><input type="text" class="form-input mt-1" value="Budi Santoso"></div>
+                                    <div><label class="text-sm font-medium text-gray-300">Tanggal Survey</label><input type="date" class="form-input mt-1 text-gray-300"></div>
+                                    <div><label class="text-sm font-medium text-gray-300">Catatan</label><textarea rows="4" class="form-input mt-1" placeholder="Kondisi tanah, akses jalan, dll."></textarea></div>
+                                    <div class="pt-2"><button type="submit" class="btn btn-primary w-full">Kirim Survey</button></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div id="profil-page" class="page">
+                        <div class="p-4 space-y-5">
+                            <div class="pt-4 flex flex-col items-center">
+                                <img class="h-24 w-24 rounded-full object-cover shadow-lg border-2 border-gray-600" src="https://i.pravatar.cc/150?u=budi.santoso" alt="Foto Profil">
+                                <h2 class="mt-4 text-2xl font-bold text-white">Budi Santoso</h2>
+                                <p class="text-gray-400">pengguna@sig.com</p>
+                            </div>
+                            <div class="card"><ul class="divide-y divide-gray-700">
+                                <li><a href="#" class="profile-action-link block px-5 py-4 hover:bg-gray-800 text-gray-300 flex justify-between items-center" data-target="update-profile-page"><span>Ubah Profil</span><svg class="h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></a></li>
+                                <li><a href="#" class="profile-action-link block px-5 py-4 hover:bg-gray-800 text-gray-300 flex justify-between items-center" data-target="update-password-page"><span>Ubah Password</span><svg class="h-5 w-5 text-gray-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" /></svg></a></li>
+                            </ul></div>
+                            <div><button id="logout-button" class="btn btn-secondary w-full border-red-500/50 !text-red-400 hover:!border-red-500/80">Keluar</button></div>
+                        </div>
+                    </div>
+
+                    <div id="update-profile-page" class="page">
+                         <div class="p-4 pt-6 space-y-4">
+                            <div class="flex items-center">
+                                <button class="profile-back-btn p-2 -ml-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg></button>
+                                <h1 class="text-xl font-bold text-white text-center flex-grow -ml-8">Ubah Profil</h1>
+                            </div>
+                            <div class="card p-5">
+                                <form id="update-profile-form" class="space-y-4" onsubmit="return false;">
+                                     <div><label class="text-sm font-medium text-gray-300">Nama Lengkap</label><input type="text" class="form-input mt-1" value="Budi Santoso"></div>
+                                     <div><label class="text-sm font-medium text-gray-300">Email</label><input type="email" class="form-input mt-1" value="pengguna@sig.com"></div>
+                                     <div class="pt-2"><button type="submit" class="btn btn-primary w-full">Simpan Perubahan</button></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    
+                     <div id="update-password-page" class="page">
+                         <div class="p-4 pt-6 space-y-4">
+                            <div class="flex items-center">
+                                <button class="profile-back-btn p-2 -ml-2"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" /></svg></button>
+                                <h1 class="text-xl font-bold text-white text-center flex-grow -ml-8">Ubah Password</h1>
+                            </div>
+                            <div class="card p-5">
+                                <form id="update-password-form" class="space-y-4" onsubmit="return false;">
+                                     <div><label class="text-sm font-medium text-gray-300">Password Lama</label><input type="password" class="form-input mt-1"></div>
+                                     <div><label class="text-sm font-medium text-gray-300">Password Baru</label><input type="password" class="form-input mt-1"></div>
+                                     <div><label class="text-sm font-medium text-gray-300">Konfirmasi Password Baru</label><input type="password" class="form-input mt-1"></div>
+                                     <div class="pt-2"><button type="submit" class="btn btn-primary w-full">Ubah Password</button></div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </main>
+                
+                <nav class="bottom-nav">
+                    <div class="flex justify-around h-16">
+                        <a href="#dashboard" class="nav-link active flex flex-col items-center justify-center text-center w-full text-gray-400">
+                            <div class="relative w-12 h-6 flex justify-center items-center"><div class="nav-indicator absolute w-full h-full bg-blue-500/20 rounded-full"></div><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 z-10 relative" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.293 2.293a1 1 0 011.414 0l7 7A1 1 0 0117 11h-1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-3a1 1 0 00-1-1H9a1 1 0 00-1 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-6H3a1 1 0 01-.707-1.707l7-7z" clip-rule="evenodd" /></svg></div>
+                            <span class="text-xs font-medium mt-1">Home</span>
+                        </a>
+                        <a href="#survey" class="nav-link flex flex-col items-center justify-center text-center w-full text-gray-400">
+                            <div class="relative w-12 h-6 flex justify-center items-center"><div class="nav-indicator absolute w-full h-full bg-blue-500/20 rounded-full"></div><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 z-10 relative" viewBox="0 0 20 20" fill="currentColor"><path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" /><path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd" /></svg></div>
+                            <span class="text-xs font-medium mt-1">Survey</span>
+                        </a>
+                        <a href="#profil" class="nav-link flex flex-col items-center justify-center text-center w-full text-gray-400">
+                            <div class="relative w-12 h-6 flex justify-center items-center"><div class="nav-indicator absolute w-full h-full bg-blue-500/20 rounded-full"></div><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 z-10 relative" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-5.5-2.5a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM10 12a5.99 5.99 0 00-4.793 2.39A6.483 6.483 0 0010 16.5a6.483 6.483 0 004.793-2.11A5.99 5.99 0 0010 12z" clip-rule="evenodd" /></svg></div>
+                            <span class="text-xs font-medium mt-1">Profil</span>
+                        </a>
+                    </div>
+                </nav>
+            </div>
+            
+            <div id="custom-alert" class="screen-overlay hidden"><div class="overlay-bg"></div><div class="custom-alert-box"><p id="custom-alert-message" class="mb-5 text-gray-300"></p><button id="custom-alert-close" class="btn btn-primary w-full">OK</button></div></div>
+            <div id="loader-overlay" class="screen-overlay hidden"><div class="overlay-bg"></div><div class="spinner"></div><p class="text-white mt-4 z-10"></p></div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // DATA JSON LENGKAP DARI ANDA SUDAH DIMASUKKAN DI SINI
+        const dummyTanahData = [
+            {"_id":"TNH-001","kode_tanah":"BDG-001","pemilik":{"nama":"Asep Trisna","nik":"3276010101010001"},"alamat":{"jalan":"Jl. Soekarno Hatta No. 120","desa_kelurahan":"Cibuntu","kecamatan":"Bandung Kulon","kabupaten_kota":"Kota Bandung","provinsi":"Jawa Barat"},"legalitas":{"nomor_sertifikat":"123/SHM/2021","status":"SHM","tanggal_terbit":"2021-06-10"},"karakteristik":{"luas":750,"jenis_tanah":"Pertanian","penggunaan":"Sawah","nilai_tanah":1800000},"tanaman":[{"id_tanaman":"T-001","nama":"Padi","jenis":"Palawija","luas_area":500,"jumlah":2500,"tanggal_tanam":"2025-01-05","perkiraan_panen":"2025-04-20","hasil_perkiraan":"3 ton"}],"geometry":{"type":"Polygon","coordinates":[[[107.568,-6.917],[107.569,-6.917],[107.569,-6.916],[107.568,-6.916],[107.568,-6.917]]]},"created_at":{"$date":"2025-09-30T13:00:00Z"},"updated_at":{"$date":"2025-09-30T13:00:00Z"}},
+            {"_id":"TNH-002","kode_tanah":"BDG-002","pemilik":{"nama":"Budi Santoso","nik":"3276010202020002"},"alamat":{"jalan":"Jl. Setiabudi No. 88","desa_kelurahan":"Isola","kecamatan":"Sukasari","kabupaten_kota":"Kota Bandung","provinsi":"Jawa Barat"},"legalitas":{"nomor_sertifikat":"456/HGB/2020","status":"HGB","tanggal_terbit":"2020-03-12"},"karakteristik":{"luas":1200,"jenis_tanah":"Perkebunan","penggunaan":"Kebun Teh","nilai_tanah":2200000},"tanaman":[{"id_tanaman":"T-002","nama":"Teh","jenis":"Perkebunan","luas_area":1200,"jumlah":5000,"tanggal_tanam":"2024-09-15","perkiraan_panen":"2025-09-15","hasil_perkiraan":"4 ton daun teh"}],"geometry":{"type":"Polygon","coordinates":[[[107.601,-6.861],[107.602,-6.861],[107.602,-6.860],[107.601,-6.860],[107.601,-6.861]]]},"created_at":{"$date":"2025-09-30T13:00:00Z"},"updated_at":{"$date":"2025-09-30T13:00:00Z"}},
+            {"_id":"TNH-003","kode_tanah":"BDG-003","pemilik":{"nama":"Dona Velintina","nik":"3276010303030003"},"alamat":{"jalan":"Jl. Buah Batu No. 45","desa_kelurahan":"Cijagra","kecamatan":"Lengkong","kabupaten_kota":"Kota Bandung","provinsi":"Jawa Barat"},"legalitas":{"nomor_sertifikat":"789/SHM/2019","status":"SHM","tanggal_terbit":"2019-08-22"},"karakteristik":{"luas":600,"jenis_tanah":"Perumahan","penggunaan":"Pekarangan & Sayuran","nilai_tanah":2500000},"tanaman":[{"id_tanaman":"T-003","nama":"Cabai","jenis":"Sayuran","luas_area":200,"jumlah":1000,"tanggal_tanam":"2025-02-10","perkiraan_panen":"2025-05-15","hasil_perkiraan":"500 kg"},{"id_tanaman":"T-004","nama":"Tomat","jenis":"Sayuran","luas_area":150,"jumlah":800,"tanggal_tanam":"2025-02-10","perkiraan_panen":"2025-05-10","hasil_perkiraan":"400 kg"}],"geometry":{"type":"Polygon","coordinates":[[[107.636,-6.944],[107.637,-6.944],[107.637,-6.943],[107.636,-6.943],[107.636,-6.944]]]},"created_at":{"$date":"2025-09-30T13:00:00Z"},"updated_at":{"$date":"2025-09-30T13:00:00Z"}},
+            {"_id":"TNH-004","kode_tanah":"BDG-004","pemilik":{"nama":"Acil Mulyana","nik":"3276010404040004"},"alamat":{"jalan":"Jl. Asia Afrika No. 1","desa_kelurahan":"Braga","kecamatan":"Sumur Bandung","kabupaten_kota":"Kota Bandung","provinsi":"Jawa Barat"},"legalitas":{"nomor_sertifikat":"321/HGB/2022","status":"HGB","tanggal_terbit":"2022-11-05"},"karakteristik":{"luas":900,"jenis_tanah":"Kebun Campuran","penggunaan":"Buah & Sayuran","nilai_tanah":2800000},"tanaman":[{"id_tanaman":"T-005","nama":"Pisang","jenis":"Buah","luas_area":400,"jumlah":200,"tanggal_tanam":"2024-12-01","perkiraan_panen":"2025-12-01","hasil_perkiraan":"1.2 ton"},{"id_tanaman":"T-006","nama":"Singkong","jenis":"Umbi","luas_area":300,"jumlah":600,"tanggal_tanam":"2025-01-20","perkiraan_panen":"2025-08-20","hasil_perkiraan":"2 ton"}],"geometry":{"type":"Polygon","coordinates":[[[107.609,-6.921],[107.610,-6.921],[107.610,-6.920],[107.609,-6.920],[107.609,-6.921]]]},"created_at":{"$date":"2025-09-30T13:00:00Z"},"updated_at":{"$date":"2025-09-30T13:00:00Z"}}
+        ];
+
+        // === Element Selectors ===
+        const splashScreen = document.getElementById('splash-screen');
+        const authContainer = document.getElementById('auth-container');
+        const loginFormContainer = document.getElementById('login-form-container');
+        const forgotPasswordContainer = document.getElementById('forgot-password-container');
+        const appScreen = document.getElementById('app');
+        const allPages = document.querySelectorAll('#app .page');
+        const navLinks = document.querySelectorAll('.nav-link');
+        const alertModal = document.getElementById('custom-alert');
+        const alertMessage = document.getElementById('custom-alert-message');
+        const loader = document.getElementById('loader-overlay');
+        
+        // === State ===
+        let map;
+        let layerGroup = L.layerGroup();
+        let userMarker;
+        let currentUserPosition = null;
+        let isMapInitialized = false;
+
+        // === App Logic ===
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').textContent = now.getHours().toString().padStart(2, '0') + ':' + now.getMinutes().toString().padStart(2, '0');
+        }, 1000);
+
+        setTimeout(() => {
+            splashScreen.classList.add('hidden');
+            authContainer.classList.add('active');
+        }, 1500);
+        
+        function showLoader(text = 'Memuat...') { 
+            loader.querySelector('p').textContent = text;
+            loader.classList.remove('hidden'); 
+        }
+        function hideLoader() { loader.classList.add('hidden'); }
+        function showAlert(message) {
+            alertMessage.textContent = message;
+            alertModal.classList.remove('hidden');
+        }
+        function navigateToPage(pageId) {
+             allPages.forEach(page => page.classList.remove('active'));
+             document.getElementById(pageId).classList.add('active');
+        }
+        
+        // === Event Listeners ===
+        document.getElementById('login-button').addEventListener('click', () => {
+            showLoader('Login...');
+            setTimeout(() => {
+                hideLoader();
+                authContainer.classList.remove('active');
+                appScreen.classList.remove('hidden');
+                navigateToPage('dashboard-page');
+                // PERBAIKAN: Inisialisasi peta setelah login dengan delay untuk memastikan element terlihat
+                setTimeout(() => {
+                    if (!isMapInitialized) initMap();
+                    else map.invalidateSize();
+                }, 300);
+            }, 500);
+        });
+        
+        document.getElementById('logout-button').addEventListener('click', () => {
+            appScreen.classList.add('hidden');
+            navLinks.forEach(l => l.classList.remove('active'));
+            document.querySelector('.nav-link[href="#dashboard"]').classList.add('active');
+            authContainer.classList.add('active');
+        });
+
+        document.getElementById('forgot-password-link').addEventListener('click', (e) => {
+            e.preventDefault();
+            loginFormContainer.classList.add('hidden');
+            forgotPasswordContainer.classList.remove('hidden');
+        });
+        
+        document.getElementById('back-to-login-link').addEventListener('click', (e) => {
+            e.preventDefault();
+            forgotPasswordContainer.classList.add('hidden');
+            loginFormContainer.classList.remove('hidden');
+        });
+        
+        document.getElementById('reset-password-button').addEventListener('click', () => {
+             showAlert("Jika email terdaftar, link untuk reset password telah dikirim.");
+        });
+
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = link.getAttribute('href').substring(1) + '-page';
+                navLinks.forEach(nav => nav.classList.remove('active'));
+                link.classList.add('active');
+                navigateToPage(targetId);
+                // PERBAIKAN: Pastikan peta di-refresh ketika kembali ke dashboard
+                if (targetId === 'dashboard-page' && isMapInitialized) {
+                    setTimeout(() => map.invalidateSize(), 300);
+                }
+            });
+        });
+        
+        document.querySelectorAll('.profile-action-link').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                navigateToPage(link.dataset.target);
+            });
+        });
+        
+        document.querySelectorAll('.profile-back-btn').forEach(btn => btn.addEventListener('click', () => navigateToPage('profil-page')));
+
+        document.getElementById('custom-alert-close').addEventListener('click', () => alertModal.classList.add('hidden'));
+        document.getElementById('survey-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            showAlert('Data survey berhasil disimulasikan untuk dikirim!');
+        });
+        document.getElementById('update-profile-form').addEventListener('submit', e => { e.preventDefault(); showAlert('Profil berhasil diperbarui!'); navigateToPage('profil-page'); });
+        document.getElementById('update-password-form').addEventListener('submit', e => { e.preventDefault(); showAlert('Password berhasil diubah!'); navigateToPage('profil-page'); });
+
+        // === Map Logic (Leaflet) ===
+        function initMap() {
+            if (isMapInitialized) { 
+                map.invalidateSize(); 
+                return; 
+            }
+            
+            console.log('Menginisialisasi peta...');
+            
+            // PERBAIKAN: Gunakan koordinat yang valid untuk Bandung
+            map = L.map('map', { 
+                zoomControl: false,
+                attributionControl: false
+            }).setView([-6.9175, 107.6191], 12);
+            
+            // PERBAIKAN: Tambahkan tile layer dengan attribution
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+            
+            // PERBAIKAN: Tambahkan zoom control secara manual
+            L.control.zoom({
+                position: 'topright'
+            }).addTo(map);
+            
+            layerGroup = L.layerGroup().addTo(map);
+            populateFilter();
+            drawPolygons(dummyTanahData);
+
+            map.on('locationfound', onLocationFound);
+            map.on('locationerror', onLocationError);
+            map.on('popupopen', onPopupOpen);
+            
+            document.getElementById('wilayah-filter').addEventListener('change', handleFilterChange);
+
+            // PERBAIKAN: Cari lokasi user
+            map.locate({setView: false, maxZoom: 16, watch: true});
+            isMapInitialized = true;
+            
+            console.log('Peta berhasil diinisialisasi');
+        }
+
+        function populateFilter() {
+            const kecamatanSet = new Set(dummyTanahData.map(item => item.alamat.kecamatan));
+            const filterSelect = document.getElementById('wilayah-filter');
+            filterSelect.innerHTML = '<option value="semua">Filter Semua Kecamatan</option>';
+            kecamatanSet.forEach(kecamatan => {
+                const option = document.createElement('option');
+                option.value = kecamatan;
+                option.textContent = kecamatan;
+                filterSelect.appendChild(option);
+            });
+        }
+
+        function drawPolygons(data) {
+            layerGroup.clearLayers();
+            
+            // PERBAIKAN: Tambahkan bounds untuk fit view
+            const bounds = L.latLngBounds();
+            
+            data.forEach(tanah => {
+                // PERBAIKAN: Pastikan koordinat valid (lat, lng)
+                const latLngs = tanah.geometry.coordinates[0].map(coord => [coord[1], coord[0]]);
+                
+                // PERBAIKAN: Tambahkan ke bounds
+                latLngs.forEach(coord => bounds.extend(coord));
+                
+                const polygon = L.polygon(latLngs, { 
+                    color: '#58a6ff', 
+                    weight: 2, 
+                    fillOpacity: 0.2,
+                    fillColor: '#58a6ff'
+                }).addTo(layerGroup);
+                
+                polygon.feature = { properties: tanah };
+                
+                const center = polygon.getBounds().getCenter();
+                const popupContent = `
+                    <div class="space-y-1 !text-sm">
+                        <h3 class="font-bold !text-base !text-white">${tanah.kode_tanah}</h3>
+                        <p class="!text-gray-300">${tanah.alamat.jalan}</p>
+                        <p class="!text-gray-400">Pemilik: ${tanah.pemilik.nama}</p>
+                        <p class="!text-gray-400">Luas: ${tanah.karakteristik.luas} m²</p>
+                        <button class="get-direction-btn btn btn-primary w-full !mt-3 !py-2 !text-xs" data-lat="${center.lat}" data-lng="${center.lng}">Arahkan</button>
+                    </div>`;
+                polygon.bindPopup(popupContent, { minWidth: 180, className: 'dark-popup' });
+            });
+            
+            // PERBAIKAN: Fit bounds jika ada data
+            if (data.length > 0) {
+                map.fitBounds(bounds, { padding: [20, 20] });
+            }
+        }
+        
+        function onLocationFound(e) {
+            console.log('Lokasi ditemukan:', e.latlng);
+            currentUserPosition = e.latlng;
+            
+            // PERBAIKAN: Buat icon yang lebih baik
+            if (userMarker) {
+                userMarker.setLatLng(e.latlng);
+            } else {
+                const userIcon = L.divIcon({ 
+                    html: `<div class="w-4 h-4 bg-blue-500 rounded-full border-2 border-white shadow-xl animate-pulse"></div>`, 
+                    className: 'user-location-marker', 
+                    iconSize: [16, 16], 
+                    iconAnchor: [8, 8] 
+                });
+                userMarker = L.marker(e.latlng, { 
+                    icon: userIcon,
+                    zIndexOffset: 1000
+                }).addTo(map).bindPopup(`<b>Anda di sini</b><br>Lat: ${e.latlng.lat.toFixed(4)}<br>Lng: ${e.latlng.lng.toFixed(4)}`);
+                
+                // PERBAIKAN: Zoom ke lokasi user jika pertama kali
+                if (!isMapInitialized) {
+                    map.setView(e.latlng, 14);
+                }
+            }
+            
+            updateNearbyList();
+        }
+
+        function onLocationError(e) { 
+            console.warn('Error lokasi:', e.message);
+            showAlert("Gagal mendapatkan lokasi Anda. Pastikan GPS aktif atau izinkan akses lokasi.");
+            document.getElementById('nearby-list').innerHTML = `<p class="text-gray-500 text-sm">Gagal mendapatkan lokasi. Pastikan GPS aktif.</p>`;
+        }
+        
+        function updateNearbyList() {
+            if (!currentUserPosition) return;
+            
+            // PERBAIKAN: Hitung jarak dengan benar
+            dummyTanahData.forEach(tanah => {
+                const centerCoords = tanah.geometry.coordinates[0][0]; // Ambil titik pertama polygon
+                const center = L.latLng(centerCoords[1], centerCoords[0]); // [lat, lng]
+                tanah.distance = currentUserPosition.distanceTo(center);
+            });
+            
+            const sortedTanah = [...dummyTanahData].sort((a,b) => a.distance - b.distance);
+            
+            const nearbyList = document.getElementById('nearby-list');
+            nearbyList.innerHTML = '';
+            
+            sortedTanah.slice(0, 5).forEach(tanah => {
+                const distanceInKm = (tanah.distance / 1000).toFixed(2);
+                const card = `
+                    <div class="card p-3 flex items-center gap-4">
+                        <div class="bg-gray-700/50 w-12 h-12 rounded-lg flex items-center justify-center">
+                           <svg class="w-6 h-6 text-blue-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9.69 18.933l.003.001C9.89 19.02 10 19 10 19s.11.02.308-.066l.002-.001.006-.003.018-.008a5.741 5.741 0 00.281-.14c.186-.1.4-.27.61-.47.21-.2.41-.41.61-.621.2-.21.39-.42.58-.64.19-.22.38-.44.56-.66.18-.22.36-.45.53-.68.17-.23.34-.46.5-.7a.75.75 0 00-1.114-1.004a4.978 4.978 0 01-.427.635 10.03 10.03 0 01-.52.634 11.454 11.454 0 01-.601.603 12.923 12.923 0 01-.615.57c-.2.18-.408.35-.617.51a5.006 5.006 0 01-.277.135l-.018.008-.006.003h-.002z" clip-rule="evenodd" /></svg>
+                        </div>
+                        <div class="flex-grow">
+                            <p class="font-semibold text-white">${tanah.kode_tanah}</p>
+                            <p class="text-xs text-gray-400">${tanah.alamat.kecamatan} • ${distanceInKm} km</p>
+                        </div>
+                        <button class="btn btn-secondary !py-2 !px-3 !text-xs view-on-map-btn" data-id="${tanah._id}">Lihat</button>
+                    </div>
+                `;
+                nearbyList.innerHTML += card;
+            });
+
+            // PERBAIKAN: Tambahkan event listener untuk tombol "Lihat"
+            document.querySelectorAll('.view-on-map-btn').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const tanahId = this.dataset.id;
+                    const tanah = dummyTanahData.find(t => t._id === tanahId);
+                    if (tanah) {
+                        const centerCoords = tanah.geometry.coordinates[0][0];
+                        const center = L.latLng(centerCoords[1], centerCoords[0]);
+                        map.flyTo(center, 15);
+                        
+                        // Buka popup untuk polygon yang sesuai
+                        layerGroup.eachLayer(layer => {
+                            if (layer.feature && layer.feature.properties._id === tanahId) {
+                                setTimeout(() => layer.openPopup(), 1000);
+                            }
+                        });
+                    }
+                });
+            });
+        }
+        
+        function handleFilterChange(e) {
+            const selectedKecamatan = e.target.value;
+            const filteredData = (selectedKecamatan === 'semua') 
+                ? dummyTanahData 
+                : dummyTanahData.filter(t => t.alamat.kecamatan === selectedKecamatan);
+            drawPolygons(filteredData);
+        }
+        
+        function onPopupOpen(e) {
+            const btn = e.popup._container.querySelector('.get-direction-btn');
+            if (btn) {
+                btn.onclick = function (event) {
+                    createRipple(event);
+                    if (!currentUserPosition) { 
+                        showAlert("Lokasi Anda tidak ditemukan."); 
+                        return; 
+                    }
+                    const destLat = this.dataset.lat;
+                    const destLng = this.dataset.lng;
+                    window.open(`https://www.google.com/maps/dir/?api=1&origin=${currentUserPosition.lat},${currentUserPosition.lng}&destination=${destLat},${destLng}`, '_blank');
+                }
+            }
+        }
+        
+        function createRipple(event) {
+            const button = event.currentTarget;
+            const circle = document.createElement("span");
+            const diameter = Math.max(button.clientWidth, button.clientHeight);
+            const radius = diameter / 2;
+            circle.style.width = circle.style.height = `${diameter}px`;
+            circle.style.left = `${event.clientX - button.getBoundingClientRect().left - radius}px`;
+            circle.style.top = `${event.clientY - button.getBoundingClientRect().top - radius}px`;
+            circle.classList.add("ripple");
+            const ripple = button.getElementsByClassName("ripple")[0];
+            if (ripple) ripple.remove();
+            button.appendChild(circle);
+        }
+        
+        // PERBAIKAN: Tambahkan event listener untuk ripple effect
+        document.addEventListener('click', function(e) {
+            if (e.target.closest('.btn') || e.target.closest('.profile-action-link')) {
+                createRipple(e);
+            }
+        });
+    });
+    </script>
+</body>
+</html>

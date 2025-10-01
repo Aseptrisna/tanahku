@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Admin - SIG Pertanahan</title>
+    
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet.js for maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Custom Styles -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+        }
+        /* Custom scrollbar for a cleaner look */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #888;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+        /* Leaflet map container height */
+        #map {
+            height: 500px;
+            border-radius: 0.5rem;
+            z-index: 10;
+        }
+        /* Ensure sidebar is sticky and has priority */
+        .sidebar {
+            z-index: 50;
+        }
+        /* Animation for page transitions */
+        .page-content {
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .page-content.active {
+            display: block;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Styling for Leaflet popups */
+        .leaflet-popup-content-wrapper {
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .leaflet-popup-content {
+            font-size: 14px;
+            line-height: 1.6;
+            margin: 0 !important;
+        }
+        .leaflet-popup-content h3 {
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #1a202c;
+        }
+        .leaflet-popup-content p {
+            margin: 0 0 4px;
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <!-- Login Screen -->
+    <div id="login-screen" class="fixed inset-0 bg-gray-100 flex items-center justify-center z-[100]">
+        <div class="w-full max-w-md p-8 space-y-6 bg-white rounded-xl shadow-lg">
+            <div class="text-center">
+                <svg class="mx-auto h-12 w-auto text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-12.495 1.25-1.25a2.25 2.25 0 0 1 3.182 0l2.828 2.828a2.25 2.25 0 0 1 0 3.182l-1.25 1.25m-14.5.5L3 18.25m11.197-3.928-1.25-1.25a2.25 2.25 0 0 0-3.182 0l-2.828 2.828a2.25 2.25 0 0 0 0 3.182l1.25 1.25m-3.364-6.364 12 12" />
+                </svg>
+                <h2 class="mt-6 text-3xl font-bold text-gray-900">
+                    Admin Login
+                </h2>
+                <p class="mt-2 text-sm text-gray-600">
+                    Sistem Informasi Geografis Pertanahan
+                </p>
+            </div>
+            <form class="space-y-6" action="#" method="POST">
+                <div>
+                    <label for="email" class="text-sm font-medium text-gray-700">Email</label>
+                    <div class="mt-1">
+                        <input id="email" name="email" type="email" autocomplete="email" required value="admin@sig.com" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+                <div>
+                    <label for="password" class="text-sm font-medium text-gray-700">Password</label>
+                    <div class="mt-1">
+                        <input id="password" name="password" type="password" autocomplete="current-password" required value="password123" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center">
+                        <input id="remember-me" name="remember-me" type="checkbox" class="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded">
+                        <label for="remember-me" class="ml-2 block text-sm text-gray-900">Ingat saya</label>
+                    </div>
+                    <div class="text-sm">
+                        <a href="#" class="font-medium text-indigo-600 hover:text-indigo-500">Lupa password?</a>
+                    </div>
+                </div>
+                <div>
+                    <button type="button" id="login-button" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                        Masuk
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- Main Application Wrapper -->
+    <div id="app" class="hidden lg:flex min-h-screen">
+        <!-- Sidebar -->
+        <aside class="sidebar w-64 bg-gray-800 text-white flex flex-col fixed h-full">
+            <div class="h-16 flex items-center justify-center border-b border-gray-700">
+                <svg class="h-8 w-8 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503-12.495 1.25-1.25a2.25 2.25 0 0 1 3.182 0l2.828 2.828a2.25 2.25 0 0 1 0 3.182l-1.25 1.25m-14.5.5L3 18.25m11.197-3.928-1.25-1.25a2.25 2.25 0 0 0-3.182 0l-2.828 2.828a2.25 2.25 0 0 0 0 3.182l1.25 1.25m-3.364-6.364 12 12" />
+                </svg>
+                <span class="ml-3 text-xl font-semibold">SIG Tanah</span>
+            </div>
+            <nav class="flex-1 px-4 py-4 space-y-2">
+                <a href="#dashboard" class="nav-link bg-gray-900 flex items-center px-4 py-2.5 rounded-lg">
+                    <svg class="h-5 w-5 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h7.5" /></svg>
+                    Dashboard
+                </a>
+                <a href="#tanah" class="nav-link hover:bg-gray-700 flex items-center px-4 py-2.5 rounded-lg">
+                    <svg class="h-5 w-5 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375" /></svg>
+                    Data Tanah
+                </a>
+                <a href="#pengguna" class="nav-link hover:bg-gray-700 flex items-center px-4 py-2.5 rounded-lg">
+                    <svg class="h-5 w-5 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-2.42 9.75 9.75 0 00-13.065-13.065c-2.063 2.063-3.161 4.833-3.161 7.745 0 2.28.848 4.418 2.31 6.084M15 19.128v-3.38m0 3.38c.621 1.055 1.501 1.833 2.625 2.25m-2.625-2.25a3.375 3.375 0 00-3.375-3.375M15 19.128v-3.38m0-6.75a3.375 3.375 0 00-3.375-3.375m3.375 3.375c.621 1.055 1.501 1.833 2.625 2.25m-2.625-2.25a3.375 3.375 0 003.375 3.375M15 19.128v-3.38m-6.75-6.75c-2.063 2.063-3.161 4.833-3.161 7.745 0 2.28.848 4.418 2.31 6.084" /></svg>
+                    Manajemen Pengguna
+                </a>
+                 <!-- <a href="#laporan" class="nav-link hover:bg-gray-700 flex items-center px-4 py-2.5 rounded-lg">
+                    <svg class="h-5 w-5 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5v-1.5M16.5 3.75l-1.5 1.5m0 0l-1.5 1.5m1.5-1.5V1.5m0 2.25v1.5m-3.75 0l1.5-1.5m0 0l1.5-1.5m-1.5 1.5V1.5m0 2.25v1.5m-3.75 0l1.5-1.5m0 0l1.5-1.5m-1.5 1.5V1.5m0 2.25v1.5M3 12h18M3 12a1.125 1.125 0 00-1.125 1.125M3 12v6.75m0-6.75a1.125 1.125 0 011.125-1.125m15.75 0a1.125 1.125 0 011.125 1.125M21 12v6.75m0-6.75a1.125 1.125 0 00-1.125-1.125m-15.75 0h.008v.008H4.125v-.008zM19.875 9.75h.008v.008h-.008V9.75z" /></svg>
+                    Laporan
+                </a> -->
+            </nav>
+            <div class="px-4 py-4 border-t border-gray-700 mt-auto">
+                <a href="#profile" class="nav-link hover:bg-gray-700 flex items-center px-4 py-3 rounded-lg">
+                    <img class="h-8 w-8 rounded-full object-cover" src="https://i.pravatar.cc/150?u=admin" alt="Admin">
+                    <div class="ml-3">
+                        <p class="text-sm font-medium">Admin SIG</p>
+                        <p class="text-xs text-gray-400">admin@sig.com</p>
+                    </div>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 ml-64 p-6 lg:p-8">
+            <!-- Dashboard Page -->
+            <div id="dashboard-page" class="page-content active">
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">Dashboard</h1>
+                <!-- Statistics Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-center">
+                        <div class="bg-blue-100 p-3 rounded-full"><svg class="h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 21h19.5m-18-18h16.5M5.25 6h13.5m-13.5 3h13.5m-13.5 3h13.5m-13.5 3h13.5" /></svg></div>
+                        <div class="ml-4">
+                            <p class="text-sm text-gray-500">Total Tanah</p>
+                            <p id="total-tanah-stat" class="text-2xl font-semibold">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-center">
+                        <div class="bg-green-100 p-3 rounded-full"><svg class="h-6 w-6 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5A2.25 2.25 0 0011.25 11.25H6.75a2.25 2.25 0 00-2.25 2.25V21M3 3h18M5.25 3v18m13.5-18v18M9 6.75h6.375a.75.75 0 01.75.75v3.375a.75.75 0 01-.75.75H9V6.75z" /></svg></div>
+                        <div class="ml-4">
+                            <p class="text-sm text-gray-500">Total Luas (m²)</p>
+                            <p id="total-luas-stat" class="text-2xl font-semibold">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-center">
+                        <div class="bg-yellow-100 p-3 rounded-full"><svg class="h-6 w-6 text-yellow-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg></div>
+                        <div class="ml-4">
+                            <p class="text-sm text-gray-500">Total Pemilik</p>
+                            <p id="total-pemilik-stat" class="text-2xl font-semibold">0</p>
+                        </div>
+                    </div>
+                    <div class="bg-white p-6 rounded-lg shadow-md flex items-center">
+                        <div class="bg-indigo-100 p-3 rounded-full"><svg class="h-6 w-6 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" /></svg></div>
+                        <div class="ml-4">
+                            <p class="text-sm text-gray-500">Jumlah Kecamatan</p>
+                            <p id="total-kecamatan-stat" class="text-2xl font-semibold">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map Section -->
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <div class="flex flex-wrap justify-between items-center mb-4">
+                        <h2 class="text-xl font-semibold">Peta Persebaran Tanah</h2>
+                        <div class="flex items-center space-x-4">
+                             <label for="wilayah-filter" class="text-sm font-medium">Filter Kecamatan:</label>
+                             <select id="wilayah-filter" class="rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                                <option value="semua">Semua Kecamatan</option>
+                             </select>
+                        </div>
+                    </div>
+                    <div id="map"></div>
+                </div>
+            </div>
+
+            <!-- Data Tanah Page -->
+            <div id="tanah-page" class="page-content">
+                <div class="flex justify-between items-center mb-6">
+                    <h1 class="text-3xl font-bold text-gray-900">Manajemen Data Tanah</h1>
+                    <button class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg flex items-center">
+                        <svg class="h-5 w-5 mr-2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" /></svg>
+                        Tambah Data
+                    </button>
+                </div>
+                <div class="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
+                    <table class="w-full text-sm text-left text-gray-500">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">Kode Tanah</th>
+                                <th scope="col" class="px-6 py-3">Pemilik</th>
+                                <th scope="col" class="px-6 py-3">Alamat</th>
+                                <th scope="col" class="px-6 py-3">Luas (m²)</th>
+                                <th scope="col" class="px-6 py-3">Status Sertifikat</th>
+                                <th scope="col" class="px-6 py-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tanah-table-body">
+                            <!-- Data rows will be injected here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Manajemen Pengguna Page -->
+            <div id="pengguna-page" class="page-content">
+                 <h1 class="text-3xl font-bold text-gray-900 mb-6">Manajemen Pengguna</h1>
+                 <div class="bg-white p-6 rounded-lg shadow-md overflow-x-auto">
+                    <table class="w-full text-sm text-left text-gray-500">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">Nama</th>
+                                <th scope="col" class="px-6 py-3">Email</th>
+                                <th scope="col" class="px-6 py-3">Role</th>
+                                <th scope="col" class="px-6 py-3">Tanggal Bergabung</th>
+                                <th scope="col" class="px-6 py-3">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-medium text-gray-900">Admin SIG</td>
+                                <td class="px-6 py-4">admin@sig.com</td>
+                                <td class="px-6 py-4"><span class="bg-red-100 text-red-800 text-xs font-medium mr-2 px-2.5 py-0.5 rounded">Admin</span></td>
+                                <td class="px-6 py-4">2024-01-15</td>
+                                <td class="px-6 py-4 flex space-x-2">
+                                    <a href="#" class="font-medium text-blue-600 hover:underline">Edit</a>
+                                    <a href="#" class="font-medium text-red-600 hover:underline">Hapus</a>
+                                </td>
+                            </tr>
+                             <tr class="bg-gray-50 border-b">
+                                <td class="px-6 py-4 font-medium text-gray-900">Budi Santoso</td>
+                                <td class="px-6 py-4">budi.s@example.com</td>
+                                <td class="px-6 py-4"><span class="bg-green-100 text-green-800 text-xs font-medium mr-2 px-2.5 py-0.5 rounded">Pengguna</span></td>
+                                <td class="px-6 py-4">2025-02-20</td>
+                                <td class="px-6 py-4 flex space-x-2">
+                                    <a href="#" class="font-medium text-blue-600 hover:underline">Edit</a>
+                                    <a href="#" class="font-medium text-red-600 hover:underline">Hapus</a>
+                                </td>
+                            </tr>
+                            <tr class="bg-white border-b">
+                                <td class="px-6 py-4 font-medium text-gray-900">Siti Aminah</td>
+                                <td class="px-6 py-4">siti.a@example.com</td>
+                                <td class="px-6 py-4"><span class="bg-green-100 text-green-800 text-xs font-medium mr-2 px-2.5 py-0.5 rounded">Pengguna</span></td>
+                                <td class="px-6 py-4">2025-05-10</td>
+                                 <td class="px-6 py-4 flex space-x-2">
+                                    <a href="#" class="font-medium text-blue-600 hover:underline">Edit</a>
+                                    <a href="#" class="font-medium text-red-600 hover:underline">Hapus</a>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <!-- Laporan Page -->
+            <div id="laporan-page" class="page-content">
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">Laporan</h1>
+                <div class="bg-white p-8 rounded-lg shadow-md">
+                    <h2 class="text-xl font-semibold mb-4">Generator Laporan</h2>
+                    <p class="text-gray-600 mb-6">Pilih jenis laporan yang ingin Anda buat.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="border border-gray-200 rounded-lg p-4 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-semibold">Laporan Data Tanah</h3>
+                                <p class="text-sm text-gray-500">Ekspor semua data tanah ke format CSV atau PDF.</p>
+                            </div>
+                            <button class="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg">Buat</button>
+                        </div>
+                        <div class="border border-gray-200 rounded-lg p-4 flex items-center justify-between">
+                            <div>
+                                <h3 class="font-semibold">Laporan Pengguna</h3>
+                                <p class="text-sm text-gray-500">Ekspor data semua pengguna terdaftar.</p>
+                            </div>
+                            <button class="bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg">Buat</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+             <!-- Profile Page -->
+            <div id="profile-page" class="page-content">
+                <h1 class="text-3xl font-bold text-gray-900 mb-6">Profil Saya</h1>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="md:col-span-2">
+                         <div class="bg-white p-8 rounded-lg shadow-md">
+                             <h2 class="text-xl font-semibold mb-6">Update Profil</h2>
+                             <form class="space-y-6">
+                                <div>
+                                    <label for="profile-name" class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
+                                    <input type="text" id="profile-name" value="Admin SIG" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                 <div>
+                                    <label for="profile-email" class="block text-sm font-medium text-gray-700">Email</label>
+                                    <input type="email" id="profile-email" value="admin@sig.com" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div class="pt-2">
+                                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg">Simpan Perubahan</button>
+                                </div>
+                             </form>
+                         </div>
+                         <div class="bg-white p-8 rounded-lg shadow-md mt-8">
+                             <h2 class="text-xl font-semibold mb-6">Ubah Password</h2>
+                             <form class="space-y-6">
+                                 <div>
+                                    <label for="current-password" class="block text-sm font-medium text-gray-700">Password Saat Ini</label>
+                                    <input type="password" id="current-password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                 <div>
+                                    <label for="new-password" class="block text-sm font-medium text-gray-700">Password Baru</label>
+                                    <input type="password" id="new-password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                 <div>
+                                    <label for="confirm-password" class="block text-sm font-medium text-gray-700">Konfirmasi Password Baru</label>
+                                    <input type="password" id="confirm-password" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500">
+                                </div>
+                                <div class="pt-2">
+                                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded-lg">Ubah Password</button>
+                                </div>
+                             </form>
+                         </div>
+                    </div>
+                    <div class="md:col-span-1">
+                        <div class="bg-white p-6 rounded-lg shadow-md text-center">
+                            <img class="h-32 w-32 rounded-full object-cover mx-auto mb-4" src="https://i.pravatar.cc/150?u=admin" alt="Admin">
+                            <h3 class="text-lg font-semibold">Admin SIG</h3>
+                            <p class="text-gray-500">Administrator</p>
+                            <button class="mt-4 w-full bg-gray-100 hover:bg-gray-200 text-gray-800 font-bold py-2 px-4 rounded-lg">
+                                Ganti Foto
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Fallback for smaller screens -->
+    <div class="lg:hidden flex flex-col items-center justify-center h-screen bg-gray-100 text-center p-4">
+         <svg class="h-16 w-16 text-indigo-500 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18.75a6 6 0 006-6v-1.5m-6 7.5a6 6 0 01-6-6v-1.5m6 7.5v3.75m-3.75 0h7.5M12 15.75a3 3 0 01-3-3V4.5a3 3 0 116 0v8.25a3 3 0 01-3 3z" />
+        </svg>
+        <h2 class="text-2xl font-bold text-gray-800">Tampilan Admin</h2>
+        <p class="text-gray-600 mt-2">Dasbor ini dioptimalkan untuk tampilan desktop. Silakan buka di perangkat dengan layar yang lebih besar.</p>
+    </div>
+
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        
+        // --- DUMMY DATA ---
+        const dummyTanahData = [
+            {
+              "_id": "TNH-001",
+              "kode_tanah": "BDG-001",
+              "pemilik": { "nama": "Asep Trisna", "nik": "3276010101010001" },
+              "alamat": { "jalan": "Jl. Soekarno Hatta No. 120", "desa_kelurahan": "Cibuntu", "kecamatan": "Bandung Kulon", "kabupaten_kota": "Kota Bandung", "provinsi": "Jawa Barat" },
+              "legalitas": { "nomor_sertifikat": "123/SHM/2021", "status": "SHM", "tanggal_terbit": "2021-06-10" },
+              "karakteristik": { "luas": 750, "jenis_tanah": "Pertanian", "penggunaan": "Sawah", "nilai_tanah": 1800000 },
+              "tanaman": [ { "id_tanaman": "T-001", "nama": "Padi", "jenis": "Palawija", "luas_area": 500, "jumlah": 2500, "tanggal_tanam": "2025-01-05", "perkiraan_panen": "2025-04-20", "hasil_perkiraan": "3 ton" } ],
+              "geometry": { "type": "Polygon", "coordinates": [[[107.568, -6.917], [107.569, -6.917], [107.569, -6.916], [107.568, -6.916], [107.568, -6.917]]] },
+              "foto_lokasi": "https://placehold.co/600x400/a3e635/ffffff?text=Sawah+BDG-001",
+              "dokumen_pendukung": ["#"],
+              "created_at": { "$date": "2025-09-30T13:00:00Z" },
+              "updated_at": { "$date": "2025-09-30T13:00:00Z" }
+            },
+            {
+              "_id": "TNH-002",
+              "kode_tanah": "BDG-002",
+              "pemilik": { "nama": "Budi Santoso", "nik": "3276010202020002" },
+              "alamat": { "jalan": "Jl. Setiabudi No. 88", "desa_kelurahan": "Isola", "kecamatan": "Sukasari", "kabupaten_kota": "Kota Bandung", "provinsi": "Jawa Barat" },
+              "legalitas": { "nomor_sertifikat": "456/HGB/2020", "status": "HGB", "tanggal_terbit": "2020-03-12" },
+              "karakteristik": { "luas": 1200, "jenis_tanah": "Perkebunan", "penggunaan": "Kebun Teh", "nilai_tanah": 2200000 },
+              "tanaman": [ { "id_tanaman": "T-002", "nama": "Teh", "jenis": "Perkebunan", "luas_area": 1200, "jumlah": 5000, "tanggal_tanam": "2024-09-15", "perkiraan_panen": "2025-09-15", "hasil_perkiraan": "4 ton daun teh" } ],
+              "geometry": { "type": "Polygon", "coordinates": [[[107.601, -6.861], [107.602, -6.861], [107.602, -6.860], [107.601, -6.860], [107.601, -6.861]]] },
+              "foto_lokasi": "https://placehold.co/600x400/34d399/ffffff?text=Kebun+Teh",
+              "dokumen_pendukung": ["#"],
+              "created_at": { "$date": "2025-09-30T13:00:00Z" },
+              "updated_at": { "$date": "2025-09-30T13:00:00Z" }
+            },
+            {
+              "_id": "TNH-003",
+              "kode_tanah": "BDG-003",
+              "pemilik": { "nama": "Dona Velintina", "nik": "3276010303030003" },
+              "alamat": { "jalan": "Jl. Buah Batu No. 45", "desa_kelurahan": "Cijagra", "kecamatan": "Lengkong", "kabupaten_kota": "Kota Bandung", "provinsi": "Jawa Barat" },
+              "legalitas": { "nomor_sertifikat": "789/SHM/2019", "status": "SHM", "tanggal_terbit": "2019-08-22" },
+              "karakteristik": { "luas": 600, "jenis_tanah": "Perumahan", "penggunaan": "Pekarangan & Sayuran", "nilai_tanah": 2500000 },
+              "tanaman": [ { "id_tanaman": "T-003", "nama": "Cabai", "jenis": "Sayuran", "luas_area": 200, "jumlah": 1000, "tanggal_tanam": "2025-02-10", "perkiraan_panen": "2025-05-15", "hasil_perkiraan": "500 kg" }, { "id_tanaman": "T-004", "nama": "Tomat", "jenis": "Sayuran", "luas_area": 150, "jumlah": 800, "tanggal_tanam": "2025-02-10", "perkiraan_panen": "2025-05-10", "hasil_perkiraan": "400 kg" } ],
+              "geometry": { "type": "Polygon", "coordinates": [[[107.636, -6.944], [107.637, -6.944], [107.637, -6.943], [107.636, -6.943], [107.636, -6.944]]] },
+              "foto_lokasi": "https://placehold.co/600x400/fbbf24/ffffff?text=Pekarangan",
+              "dokumen_pendukung": ["#"],
+              "created_at": { "$date": "2025-09-30T13:00:00Z" },
+              "updated_at": { "$date": "2025-09-30T13:00:00Z" }
+            },
+            {
+              "_id": "TNH-004",
+              "kode_tanah": "BDG-004",
+              "pemilik": { "nama": "Acil Mulyana", "nik": "3276010404040004" },
+              "alamat": { "jalan": "Jl. Asia Afrika No. 1", "desa_kelurahan": "Braga", "kecamatan": "Sumur Bandung", "kabupaten_kota": "Kota Bandung", "provinsi": "Jawa Barat" },
+              "legalitas": { "nomor_sertifikat": "321/HGB/2022", "status": "HGB", "tanggal_terbit": "2022-11-05" },
+              "karakteristik": { "luas": 900, "jenis_tanah": "Kebun Campuran", "penggunaan": "Buah & Sayuran", "nilai_tanah": 2800000 },
+              "tanaman": [ { "id_tanaman": "T-005", "nama": "Pisang", "jenis": "Buah", "luas_area": 400, "jumlah": 200, "tanggal_tanam": "2024-12-01", "perkiraan_panen": "2025-12-01", "hasil_perkiraan": "1.2 ton" }, { "id_tanaman": "T-006", "nama": "Singkong", "jenis": "Umbi", "luas_area": 300, "jumlah": 600, "tanggal_tanam": "2025-01-20", "perkiraan_panen": "2025-08-20", "hasil_perkiraan": "2 ton" } ],
+              "geometry": { "type": "Polygon", "coordinates": [[[107.609, -6.921], [107.610, -6.921], [107.610, -6.920], [107.609, -6.920], [107.609, -6.921]]] },
+              "foto_lokasi": "https://placehold.co/600x400/818cf8/ffffff?text=Kebun+Campuran",
+              "dokumen_pendukung": ["#"],
+              "created_at": { "$date": "2025-09-30T13:00:00Z" },
+              "updated_at": { "$date": "2025-09-30T13:00:00Z" }
+            }
+        ];
+
+        // --- AUTHENTICATION ---
+        const loginScreen = document.getElementById('login-screen');
+        const appScreen = document.getElementById('app');
+        const loginButton = document.getElementById('login-button');
+
+        loginButton.addEventListener('click', () => {
+            loginScreen.style.display = 'none';
+            appScreen.style.display = 'flex';
+            // Initialize map only after login
+            initMap();
+        });
+
+        // --- NAVIGATION ---
+        const navLinks = document.querySelectorAll('.nav-link');
+        const pages = document.querySelectorAll('.page-content');
+
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const targetId = link.getAttribute('href').substring(1);
+
+                // Update active link style
+                navLinks.forEach(nav => nav.classList.remove('bg-gray-900'));
+                link.classList.add('bg-gray-900');
+
+                // Show target page
+                pages.forEach(page => {
+                    if (page.id === `${targetId}-page`) {
+                        page.classList.add('active');
+                    } else {
+                        page.classList.remove('active');
+                    }
+                });
+
+                // If navigating to the dashboard, ensure the map is correctly sized.
+                // This is crucial for fixing rendering issues when the map container was hidden.
+                if (targetId === 'dashboard') {
+                    initMap();
+                }
+            });
+        });
+
+        // --- DATA POPULATION & STATISTICS ---
+        function populateData() {
+            // Populate tanah table
+            const tanahTableBody = document.getElementById('tanah-table-body');
+            tanahTableBody.innerHTML = '';
+            dummyTanahData.forEach((tanah, index) => {
+                const row = `
+                    <tr class="${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} border-b">
+                        <td class="px-6 py-4 font-medium text-gray-900">${tanah.kode_tanah}</td>
+                        <td class="px-6 py-4">${tanah.pemilik.nama}</td>
+                        <td class="px-6 py-4">${tanah.alamat.kecamatan}, ${tanah.alamat.kabupaten_kota}</td>
+                        <td class="px-6 py-4">${tanah.karakteristik.luas.toLocaleString('id-ID')}</td>
+                        <td class="px-6 py-4"><span class="bg-blue-100 text-blue-800 text-xs font-medium mr-2 px-2.5 py-0.5 rounded">${tanah.legalitas.status}</span></td>
+                        <td class="px-6 py-4 flex space-x-2">
+                            <a href="#" class="font-medium text-blue-600 hover:underline">Detail</a>
+                            <a href="#" class="font-medium text-yellow-600 hover:underline">Edit</a>
+                            <a href="#" class="font-medium text-red-600 hover:underline">Hapus</a>
+                        </td>
+                    </tr>
+                `;
+                tanahTableBody.innerHTML += row;
+            });
+            
+            // Calculate and display statistics
+            const totalTanah = dummyTanahData.length;
+            const totalLuas = dummyTanahData.reduce((sum, item) => sum + item.karakteristik.luas, 0);
+            const totalPemilik = new Set(dummyTanahData.map(item => item.pemilik.nama)).size;
+            const kecamatanSet = new Set(dummyTanahData.map(item => item.alamat.kecamatan));
+            const totalKecamatan = kecamatanSet.size;
+
+            document.getElementById('total-tanah-stat').textContent = totalTanah;
+            document.getElementById('total-luas-stat').textContent = totalLuas.toLocaleString('id-ID');
+            document.getElementById('total-pemilik-stat').textContent = totalPemilik;
+            document.getElementById('total-kecamatan-stat').textContent = totalKecamatan;
+
+            // Populate filter
+            const filterSelect = document.getElementById('wilayah-filter');
+            // Clear existing options except the first one
+            while (filterSelect.options.length > 1) {
+                filterSelect.remove(1);
+            }
+            kecamatanSet.forEach(kecamatan => {
+                const option = document.createElement('option');
+                option.value = kecamatan;
+                option.textContent = kecamatan;
+                filterSelect.appendChild(option);
+            });
+        }
+        
+        populateData();
+
+
+        // --- LEAFLET MAP ---
+        let map;
+        let layerGroup = L.layerGroup();
+        
+        function initMap() {
+             if (map) { // If map is already initialized, just ensure it's visible and sized correctly
+                setTimeout(() => map.invalidateSize(), 100);
+                return;
+             }
+             map = L.map('map').setView([-6.91, 107.60], 12); // Centered around Bandung
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+
+            layerGroup.addTo(map);
+            drawPolygons(dummyTanahData);
+        }
+
+        function drawPolygons(data) {
+            layerGroup.clearLayers();
+            data.forEach(tanah => {
+                // Leaflet uses [lat, lng], while GeoJSON uses [lng, lat]. We need to swap them.
+                const latLngs = tanah.geometry.coordinates[0].map(coord => [coord[1], coord[0]]);
+                
+                const polygon = L.polygon(latLngs, { color: '#3b82f6', weight: 2 }).addTo(layerGroup);
+                
+                let tanamanHtml = '<span class="text-gray-500">Tidak ada data tanaman.</span>';
+                if (tanah.tanaman && tanah.tanaman.length > 0) {
+                    tanamanHtml = '<ul class="list-disc list-inside mt-1 text-sm">';
+                    tanah.tanaman.forEach(t => {
+                        tanamanHtml += `<li>${t.nama} (${t.luas_area} m²)</li>`;
+                    });
+                    tanamanHtml += '</ul>';
+                }
+
+                const popupContent = `
+                    <div style="max-height: 280px; overflow-y: auto; padding-right: 15px;" class="text-gray-700">
+                        <h3 class="font-bold text-lg mb-2 sticky top-0 bg-white py-1 border-b">${tanah.kode_tanah}</h3>
+                        <img src="${tanah.foto_lokasi}" alt="Foto Lokasi" class="w-full h-24 object-cover rounded-md mb-3" onerror="this.onerror=null;this.src='https://placehold.co/600x400/e2e8f0/64748b?text=Image+Not+Found';">
+                        
+                        <div class="space-y-2 text-sm">
+                            <p><strong>Pemilik:</strong><br>${tanah.pemilik.nama} (NIK: ${tanah.pemilik.nik})</p>
+                            <p><strong>Alamat:</strong><br>${tanah.alamat.jalan}, ${tanah.alamat.desa_kelurahan}, ${tanah.alamat.kecamatan}</p>
+                            
+                            <div class="grid grid-cols-2 gap-x-2">
+                                <p><strong>Luas:</strong><br>${tanah.karakteristik.luas.toLocaleString('id-ID')} m²</p>
+                                <p><strong>Penggunaan:</strong><br>${tanah.karakteristik.penggunaan}</p>
+                            </div>
+
+                            <p><strong>Legalitas:</strong><br>${tanah.legalitas.status} - ${tanah.legalitas.nomor_sertifikat}</p>
+                            
+                            <div>
+                                <p class="font-semibold">Tanaman:</p>
+                                ${tanamanHtml}
+                            </div>
+                        </div>
+                        
+                        <div class="mt-4 pt-3 border-t">
+                           <a href="${tanah.dokumen_pendukung[0]}" target="_blank" class="text-indigo-600 hover:text-indigo-700 font-semibold text-sm">Lihat Dokumen &rarr;</a>
+                        </div>
+                    </div>
+                `;
+                polygon.bindPopup(popupContent, { maxWidth: 320 });
+            });
+        }
+
+        // --- MAP FILTER LOGIC ---
+        const wilayahFilter = document.getElementById('wilayah-filter');
+        wilayahFilter.addEventListener('change', (e) => {
+            const selectedKecamatan = e.target.value;
+            if (selectedKecamatan === 'semua') {
+                drawPolygons(dummyTanahData);
+            } else {
+                const filteredData = dummyTanahData.filter(tanah => tanah.alamat.kecamatan === selectedKecamatan);
+                drawPolygons(filteredData);
+            }
+        });
+
+    });
+    </script>
+</body>
+</html>
+
